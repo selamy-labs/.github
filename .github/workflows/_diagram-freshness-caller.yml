@@ -1,0 +1,25 @@
+name: Diagram Freshness
+
+# Dogfood the reusable diagram-freshness workflow on this repo in warn-only mode.
+# (Other repos copy this caller and customize source-globs as needed; see README.md.)
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  diagram-freshness:
+    uses: selamy-labs/.github/.github/workflows/diagram-freshness.yml@main
+    with:
+      source-globs: |
+        .github/workflows/**
+        README.md
+        CONTRIBUTING.md
+      enforce: false

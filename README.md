@@ -21,6 +21,10 @@ once here, call it from each repo with a tiny caller workflow.
 - [`.github/workflows/secret-scan.yml`](./.github/workflows/secret-scan.yml) —
   PR-diff secret scanning (gitleaks CLI). Fails CI when a new commit introduces
   a plaintext credential; already-committed secrets do not block new PRs.
+- [`.github/workflows/diagram-freshness.yml`](./.github/workflows/diagram-freshness.yml) —
+  PR-diff diagram-freshness ratchet. Warns, or optionally fails, when source or
+  spec files change without a matching architecture diagram update or documented
+  `no-diagram-impact` escape hatch.
 
 The shared gitleaks ruleset lives at [`.gitleaks.toml`](./.gitleaks.toml).
 
@@ -43,3 +47,42 @@ jobs:
 
 The resulting check is `secret-scan / Scan`. Ask an admin to mark it a required
 branch-protection check once it is green.
+
+### Adopt the diagram-freshness ratchet
+
+Add `.github/workflows/diagram-freshness.yml` to any repo:
+
+```yaml
+name: Diagram Freshness
+on:
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  diagram-freshness:
+    uses: selamy-labs/.github/.github/workflows/diagram-freshness.yml@main
+    with:
+      enforce: false
+```
+
+The resulting check is `diagram-freshness / Check`. Start public repositories
+with `enforce: false`, then flip to `true` after the warning signal is clean.
+
+Set repo-specific `source-globs` when the defaults are too broad or too narrow:
+
+```yaml
+with:
+  source-globs: |
+    src/**
+    proto/**
+    charts/**
+    **/*.spec.md
+```
+
+The escape hatch label is `no-diagram-impact`. A PR using it must also include a
+single body line in this format:
+
+```text
+Diagram impact: none - <reason>
+```
