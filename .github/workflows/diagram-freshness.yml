@@ -1,0 +1,234 @@
+name: Diagram Freshness
+
+# Reusable diagram-freshness ratchet for Selamy Labs repositories.
+#
+# Usage in a repo's own workflow (.github/workflows/diagram-freshness.yml):
+#
+#   name: Diagram Freshness
+#   on:
+#     pull_request:
+#   permissions:
+#     contents: read
+#     pull-requests: write
+#   jobs:
+#     diagram-freshness:
+#       uses: selamy-labs/.github/.github/workflows/diagram-freshness.yml@main
+#
+# The resulting required check is "diagram-freshness / Check" (caller-job / this-job).
+
+on:
+  workflow_call:
+    inputs:
+      source-globs:
+        description: >-
+          Newline-separated globs whose PR changes should be accompanied by an
+          architecture diagram update.
+        type: string
+        default: |
+          src/**
+          proto/**
+          **/*.spec.md
+          charts/**
+      diagram-globs:
+        description: Newline-separated globs for architecture diagram files.
+        type: string
+        default: docs/architecture/**
+      enforce:
+        description: Fail the check instead of posting a warning comment.
+        type: boolean
+        default: false
+      escape-label:
+        description: PR label that allows a no-diagram-impact escape hatch.
+        type: string
+        default: no-diagram-impact
+      runner:
+        description: runs-on label for the check job.
+        type: string
+        default: ubuntu-latest
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  check:
+    name: Check
+    runs-on: ${{ inputs.runner }}
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Checkout (full history for PR diff)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check changed paths
+        id: freshness
+        env:
+          SOURCE_GLOBS: ${{ inputs.source-globs }}
+          DIAGRAM_GLOBS: ${{ inputs.diagram-globs }}
+          ESCAPE_LABEL: ${{ inputs.escape-label }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS_JSON: ${{ toJson(github.event.pull_request.labels) }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+
+          MB="$(git merge-base "$BASE_SHA" "$HEAD_SHA" || echo "$BASE_SHA")"
+          git diff --name-only "$MB" "$HEAD_SHA" > changed-files.txt
+
+          python3 <<'PY'
+          import fnmatch
+          import json
+          import os
+          import re
+          from pathlib import PurePosixPath
+
+          def parse_globs(value):
+              return [
+                  line.strip()
+                  for line in value.splitlines()
+                  if line.strip() and not line.strip().startswith("#")
+              ]
+
+          def matches(path, patterns):
+              posix_path = PurePosixPath(path)
+              return any(fnmatch.fnmatchcase(path, pattern) or posix_path.match(pattern) for pattern in patterns)
+
+          source_globs = parse_globs(os.environ["SOURCE_GLOBS"])
+          diagram_globs = parse_globs(os.environ["DIAGRAM_GLOBS"])
+          escape_label = os.environ["ESCAPE_LABEL"]
+          body = os.environ.get("PR_BODY") or ""
+          labels = {
+              label.get("name", "")
+              for label in json.loads(os.environ.get("PR_LABELS_JSON") or "[]")
+          }
+
+          with open("changed-files.txt", encoding="utf-8") as handle:
+              changed = [line.strip() for line in handle if line.strip()]
+
+          source_changes = [path for path in changed if matches(path, source_globs)]
+          diagram_changes = [path for path in changed if matches(path, diagram_globs)]
+          has_escape_label = escape_label in labels
+          has_justification = bool(re.search(r"(?mi)^diagram impact:\s*\S.+$", body))
+
+          if not source_changes or diagram_changes or (has_escape_label and has_justification):
+              status = "pass"
+          else:
+              status = "missing"
+
+          details = {
+              "status": status,
+              "changed": changed,
+              "source_changes": source_changes,
+              "diagram_changes": diagram_changes,
+              "has_escape_label": has_escape_label,
+              "has_justification": has_justification,
+              "escape_label": escape_label,
+              "source_globs": source_globs,
+              "diagram_globs": diagram_globs,
+          }
+
+          with open("diagram-freshness.json", "w", encoding="utf-8") as handle:
+              json.dump(details, handle, indent=2)
+              handle.write("\n")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"status={status}\n")
+              output.write(f"source_count={len(source_changes)}\n")
+              output.write(f"diagram_count={len(diagram_changes)}\n")
+              output.write(f"has_escape_label={str(has_escape_label).lower()}\n")
+              output.write(f"has_justification={str(has_justification).lower()}\n")
+          PY
+
+          cat diagram-freshness.json
+
+      - name: Warn about stale diagrams
+        if: steps.freshness.outputs.status == 'missing' && inputs.enforce == false
+        continue-on-error: true
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const marker = '<!-- selamy-diagram-freshness -->';
+            const escapeLabel = '${{ inputs.escape-label }}';
+            const body = [
+              marker,
+              '## Diagram freshness warning',
+              '',
+              'This PR changes source/spec paths that may affect architecture diagrams, but no diagram path changed.',
+              '',
+              `Either update a matching diagram path, or add the \`${escapeLabel}\` label and a one-line PR body justification:`,
+              '',
+              '```text',
+              'Diagram impact: none - <reason>',
+              '```'
+            ].join('\n');
+
+            const {owner, repo} = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100
+            });
+            const existing = comments.find(comment =>
+              comment.user.type === 'Bot' && comment.body.includes(marker)
+            );
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body
+              });
+            }
+
+      - name: Clear resolved diagram warning
+        if: steps.freshness.outputs.status == 'pass'
+        continue-on-error: true
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const marker = '<!-- selamy-diagram-freshness -->';
+            const {owner, repo} = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100
+            });
+            const existing = comments.find(comment =>
+              comment.user.type === 'Bot' && comment.body.includes(marker)
+            );
+            if (existing) {
+              await github.rest.issues.deleteComment({
+                owner,
+                repo,
+                comment_id: existing.id
+              });
+            }
+
+      - name: Enforce diagram freshness
+        if: steps.freshness.outputs.status == 'missing' && inputs.enforce == true
+        run: |
+          cat <<'EOF'
+          Diagram freshness check failed.
+
+          This PR changes source/spec paths that may affect architecture diagrams,
+          but no diagram path changed.
+
+          Either update a matching diagram path, or add the configured escape
+          label and a one-line PR body justification:
+
+          Diagram impact: none - <reason>
+          EOF
+          exit 1

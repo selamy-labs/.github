@@ -18,6 +18,8 @@ with its own `CONTRIBUTING.md` when it has stricter or more specific rules.
   regression test. Public repositories hold a ≥90% coverage floor, enforced in CI.
 - **Meaningful tests, not padding.** A test must be able to fail for a real reason.
 - **CI must be green.** Lint, tests, and any privacy/security gates pass before merge.
+- **Architecture diagrams stay fresh.** Architecture diagrams MUST be updated in
+  the same PR that changes the behavior or spec they describe.
 - **No false claims.** Every statement in a README or doc must be demonstrably
   true — run the example before you assert it works.
 
