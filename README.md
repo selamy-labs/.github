@@ -21,6 +21,9 @@ once here, call it from each repo with a tiny caller workflow.
 - [`.github/workflows/black-check.yml`](./.github/workflows/black-check.yml) —
   standalone Black format check for repos that need an explicit
   `black --check --diff .` gate.
+- [`.github/workflows/vulture-check.yml`](./.github/workflows/vulture-check.yml) —
+  standalone Vulture dead-code check for repos that need an explicit
+  `vulture . --min-confidence 80` gate.
 - [`.github/workflows/secret-scan.yml`](./.github/workflows/secret-scan.yml) —
   PR-diff secret scanning (gitleaks CLI). Fails CI when a new commit introduces
   a plaintext credential; already-committed secrets do not block new PRs.
@@ -69,6 +72,26 @@ jobs:
 ```
 
 The resulting check is `black-check / Check`.
+
+### Adopt the Vulture dead-code gate
+
+Add `.github/workflows/vulture-check.yml` to any repo:
+
+```yaml
+name: Vulture Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  vulture-check:
+    uses: selamy-labs/.github/.github/workflows/vulture-check.yml@main
+```
+
+The resulting check is `vulture-check / Check`. Repos with intentional false
+positives can pass `allowlist: .vulture_allowlist.py`.
 
 ### Adopt the diagram-freshness ratchet
 
