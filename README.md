@@ -49,9 +49,13 @@ permissions:
 jobs:
   secret-scan:
     uses: selamy-labs/.github/.github/workflows/secret-scan.yml@main
+    with:
+      runner: speedforge-lite
 ```
 
-The resulting check is `secret-scan / Scan`. Ask an admin to mark it a required
+`speedforge-lite` is the default for Selamy Labs callers. Public or cross-org
+repositories must pass a runner label available to their repository. The
+resulting check is `secret-scan / Scan`. Ask an admin to mark it a required
 branch-protection check once it is green.
 
 ### Adopt the Black format gate
