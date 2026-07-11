@@ -1,0 +1,78 @@
+name: Vulture Check
+
+# Reusable Vulture dead-code gate for Selamy Labs Python repositories.
+#
+# Usage in a repo's own workflow (.github/workflows/vulture-check.yml):
+#
+#   name: Vulture Check
+#   on:
+#     pull_request:
+#     push:
+#       branches: [main]
+#   permissions:
+#     contents: read
+#   jobs:
+#     vulture-check:
+#       uses: selamy-labs/.github/.github/workflows/vulture-check.yml@main
+#
+# The resulting required check is "vulture-check / Check" (caller-job / this-job).
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        description: Python version used to run Vulture.
+        type: string
+        default: "3.12"
+      vulture-version:
+        description: Vulture version to install.
+        type: string
+        default: "2.14"
+      paths:
+        description: Space-separated paths passed to Vulture.
+        type: string
+        default: "."
+      min-confidence:
+        description: Minimum Vulture confidence threshold.
+        type: number
+        default: 80
+      allowlist:
+        description: Optional allowlist/whitelist file path passed to Vulture.
+        type: string
+        default: ""
+      runner:
+        description: runs-on label for the check job.
+        type: string
+        default: ubuntu-latest
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Install Vulture
+        run: python -m pip install "vulture==${{ inputs.vulture-version }}"
+
+      - name: Vulture dead-code check
+        env:
+          VULTURE_PATHS: ${{ inputs.paths }}
+          VULTURE_ALLOWLIST: ${{ inputs.allowlist }}
+          VULTURE_MIN_CONFIDENCE: ${{ inputs.min-confidence }}
+        run: |
+          set -euo pipefail
+          if [ -n "${VULTURE_ALLOWLIST}" ]; then
+            vulture ${VULTURE_PATHS} "${VULTURE_ALLOWLIST}" --min-confidence "${VULTURE_MIN_CONFIDENCE}"
+          else
+            vulture ${VULTURE_PATHS} --min-confidence "${VULTURE_MIN_CONFIDENCE}"
+          fi
