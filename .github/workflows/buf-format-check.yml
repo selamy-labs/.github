@@ -1,0 +1,55 @@
+name: Buf Format Check
+
+# Reusable Buf format gate for Selamy Labs protobuf repositories.
+#
+# Usage in a repo's own workflow (.github/workflows/buf-format-check.yml):
+#
+#   name: Buf Format Check
+#   on:
+#     pull_request:
+#     push:
+#       branches: [main]
+#   permissions:
+#     contents: read
+#   jobs:
+#     buf-format-check:
+#       uses: selamy-labs/.github/.github/workflows/buf-format-check.yml@main
+#
+# The resulting required check is "buf-format-check / Check"
+# (caller-job / this-job).
+
+on:
+  workflow_call:
+    inputs:
+      buf-version:
+        description: Buf CLI version used to run the format check.
+        type: string
+        default: "1.54.0"
+      input:
+        description: Buf input path or module to format-check.
+        type: string
+        default: "."
+      runner:
+        description: runs-on label for the check job.
+        type: string
+        default: ubuntu-latest
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Buf
+        uses: bufbuild/buf-action@v1
+        with:
+          version: ${{ inputs.buf-version }}
+          setup_only: true
+
+      - name: Buf format check
+        run: buf format --diff --exit-code "${{ inputs.input }}"
