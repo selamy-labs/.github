@@ -18,6 +18,9 @@ once here, call it from each repo with a tiny caller workflow.
 
 - [`.github/workflows/python-ci.yml`](./.github/workflows/python-ci.yml) —
   lint + test + coverage for Python repos.
+- [`.github/workflows/black-check.yml`](./.github/workflows/black-check.yml) —
+  standalone Black format check for repos that need an explicit
+  `black --check --diff .` gate.
 - [`.github/workflows/secret-scan.yml`](./.github/workflows/secret-scan.yml) —
   PR-diff secret scanning (gitleaks CLI). Fails CI when a new commit introduces
   a plaintext credential; already-committed secrets do not block new PRs.
@@ -47,6 +50,25 @@ jobs:
 
 The resulting check is `secret-scan / Scan`. Ask an admin to mark it a required
 branch-protection check once it is green.
+
+### Adopt the Black format gate
+
+Add `.github/workflows/black-check.yml` to any repo:
+
+```yaml
+name: Black Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  black-check:
+    uses: selamy-labs/.github/.github/workflows/black-check.yml@main
+```
+
+The resulting check is `black-check / Check`.
 
 ### Adopt the diagram-freshness ratchet
 
