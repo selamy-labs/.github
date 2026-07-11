@@ -1,0 +1,48 @@
+name: Gitignore Guard
+
+# Reusable tracked-junk gate for Selamy Labs repositories.
+#
+# Usage in a repo's own workflow (.github/workflows/gitignore-guard.yml):
+#
+#   name: Gitignore Guard
+#   on:
+#     pull_request:
+#     push:
+#       branches: [main]
+#   permissions:
+#     contents: read
+#   jobs:
+#     gitignore-guard:
+#       uses: selamy-labs/.github/.github/workflows/gitignore-guard.yml@main
+#
+# The resulting required check is "gitignore-guard / Check"
+# (caller-job / this-job).
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: runs-on label for the check job.
+        type: string
+        default: ubuntu-latest
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Reject tracked junk paths
+        run: |
+          set -euo pipefail
+          junk_regex='__pycache__/|\.py[co]$|\.egg-info/|\.pytest_cache/|\.mypy_cache/|\.ruff_cache/|(^|/)\.coverage$|htmlcov/|node_modules/|(^|/)dist/|\.DS_Store$|\.env($|\.)|\.pem$|\.key$|\.p12$|\.tfstate'
+          if git ls-files | grep -E "$junk_regex"; then
+            echo "junk tracked - add to .gitignore + git rm --cached"
+            exit 1
+          fi
+          echo "No tracked junk paths found."

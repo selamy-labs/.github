@@ -1,0 +1,23 @@
+name: Gitignore Guard
+
+# Dogfood the reusable gitignore-guard workflow on this repo.
+# (Other repos copy this caller; see README.md.)
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gitignore-guard:
+    # Use the repo-local reusable workflow so this bootstrap PR can dogfood the
+    # workflow before it exists on main. Downstream repos should use:
+    # selamy-labs/.github/.github/workflows/gitignore-guard.yml@main
+    uses: ./.github/workflows/gitignore-guard.yml
