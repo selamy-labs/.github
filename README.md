@@ -24,6 +24,8 @@ once here, call it from each repo with a tiny caller workflow.
 - [`.github/workflows/vulture-check.yml`](./.github/workflows/vulture-check.yml) —
   standalone Vulture dead-code check for repos that need an explicit
   `vulture . --min-confidence 80` gate.
+- [`.github/workflows/buf-lint-breaking.yml`](./.github/workflows/buf-lint-breaking.yml) —
+  standalone Buf lint and breaking-change check for protobuf repos.
 - [`.github/workflows/secret-scan.yml`](./.github/workflows/secret-scan.yml) —
   PR-diff secret scanning (gitleaks CLI). Fails CI when a new commit introduces
   a plaintext credential; already-committed secrets do not block new PRs.
@@ -96,6 +98,26 @@ jobs:
 
 The resulting check is `vulture-check / Check`. Repos with intentional false
 positives can pass `allowlist: .vulture_allowlist.py`.
+
+### Adopt the Buf lint and breaking-change gate
+
+Add `.github/workflows/buf-lint-breaking.yml` to any protobuf repo:
+
+```yaml
+name: Buf Lint and Breaking Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  buf-lint-breaking:
+    uses: selamy-labs/.github/.github/workflows/buf-lint-breaking.yml@main
+```
+
+The resulting check is `buf-lint-breaking / Check`. Repos with protobuf sources
+outside the default Buf input can pass `input: proto`.
 
 ### Adopt the diagram-freshness ratchet
 
