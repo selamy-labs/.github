@@ -117,7 +117,9 @@ jobs:
 ```
 
 The resulting check is `buf-lint-breaking / Check`. Repos with protobuf sources
-outside the default Buf input can pass `input: proto`.
+outside the default Buf input can pass `input: proto`. The default breaking
+baseline is `origin/main`, matching the default-branch ref fetched by
+`actions/checkout`.
 
 ### Adopt the diagram-freshness ratchet
 
