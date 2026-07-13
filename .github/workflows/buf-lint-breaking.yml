@@ -32,7 +32,7 @@ on:
       against:
         description: Buf breaking-change baseline.
         type: string
-        default: ".git#branch=main"
+        default: ".git#branch=origin/main"
       runner:
         description: runs-on label for the check job.
         type: string
