@@ -1,0 +1,64 @@
+name: Buf Lint and Breaking Check
+
+# Reusable Buf lint + compatibility gate for Selamy Labs protobuf repositories.
+#
+# Usage in a repo's own workflow (.github/workflows/buf-lint-breaking.yml):
+#
+#   name: Buf Lint and Breaking Check
+#   on:
+#     pull_request:
+#     push:
+#       branches: [main]
+#   permissions:
+#     contents: read
+#   jobs:
+#     buf-lint-breaking:
+#       uses: selamy-labs/.github/.github/workflows/buf-lint-breaking.yml@main
+#
+# The resulting required check is "buf-lint-breaking / Check"
+# (caller-job / this-job).
+
+on:
+  workflow_call:
+    inputs:
+      buf-version:
+        description: Buf CLI version used to run lint and breaking checks.
+        type: string
+        default: "1.54.0"
+      input:
+        description: Buf input path or module to check.
+        type: string
+        default: "."
+      against:
+        description: Buf breaking-change baseline.
+        type: string
+        default: ".git#branch=main"
+      runner:
+        description: runs-on label for the check job.
+        type: string
+        default: ubuntu-latest
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Buf
+        uses: bufbuild/buf-action@v1
+        with:
+          version: ${{ inputs.buf-version }}
+          setup_only: true
+
+      - name: Buf lint
+        run: buf lint "${{ inputs.input }}"
+
+      - name: Buf breaking check
+        run: buf breaking "${{ inputs.input }}" --against "${{ inputs.against }}"
