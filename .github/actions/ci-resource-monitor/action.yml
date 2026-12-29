@@ -1,0 +1,7 @@
+name: CI resource monitor
+description: Sample Linux job resource usage and report it during job cleanup
+runs:
+  using: node24
+  main: start.js
+  post: report.js
+  post-if: always()
