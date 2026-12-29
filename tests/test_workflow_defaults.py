@@ -34,6 +34,11 @@ def test_readme_makes_the_lite_routing_explicit() -> None:
 
 
 if __name__ == "__main__":
+    import unittest
+
+    import test_ci_resource_monitor
+
     test_secret_scan_defaults_to_speedforge_lite()
     test_readme_makes_the_lite_routing_explicit()
     print("workflow default policy tests passed")
+    unittest.main(module=test_ci_resource_monitor)
